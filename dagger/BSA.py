@@ -3,6 +3,12 @@ import json
 
 import dagger.Utils
 
+def _BSARecordDungeonBlock__json_default_parser(x):
+	if isinstance(x, bytes):
+		return x.decode()
+	else:
+		return x.__dict__
+	
 class Action:
 	def __init__(self, f):
 		self.Parse(f)
@@ -11,6 +17,8 @@ class Action:
 		self.axis, self.duration, self.mvtQuantity, target, self.type = struct.unpack('<BHHiB', f.read(0xA))
 		if target > 0:
 			self.target = target
+		else:
+			self.target = -1
 		return 
 		
 	def Dump(self):
@@ -30,7 +38,7 @@ class Model:
 		self.Parse(f)
 	
 	def Parse(self, f):
-		self.rotation = Utils.Point(f)
+		self.rotation = dagger.Utils.Point(f)
 		
 		self.modelID, self.fieldE, self.field10, self.field12, action = struct.unpack('<3HBi', f.read(11))
 		
@@ -49,7 +57,7 @@ class Model:
 		print('\t\tfieldE %x'%self.fieldE)
 		print('\t\tfield10 %x'%self.field10)
 		print('\t\tfield12 %x'%self.field12)
-		if hasattr(obj, 'action'):
+		if hasattr(self, 'action'):
 			self.action.Dump()
 		
 class Light:
@@ -93,7 +101,7 @@ class BSARDBObject:
 	def Parse(self, f):
 		self.id = f.tell() - self.base 
 		next, prev =  struct.unpack('<ii', f.read(8))
-		self.position = Utils.Point(f)
+		self.position = dagger.Utils.Point(f)
 		self.type, self.data = struct.unpack('<BI', f.read(5))
 		
 		
@@ -126,7 +134,10 @@ class RDBObjectHeader:
 		self.Parse(f)
 	
 	def Parse(self, f):
-		self.offest, self.field4, self.field8, self.fieldC, self.size, field14, self.field34, field38 = struct.unpack('<5I32s4s456s', f.read(0x200))	
+		self.offest, self.field4, self.field8, self.fieldC, self.size, self.field14, self.product_Id, self.field38 = struct.unpack('<5I32s4s456s', f.read(0x200))	
+		self.field14 = self.field14.decode(errors="ignore")
+		self.product_Id = self.product_Id.decode(errors="ignore")
+		self.field38 = self.field38.decode(errors="ignore")
 		return 
 		
 	def Dump(self):
@@ -136,7 +147,9 @@ class RDBObjectHeader:
 		print('\t field8  %08x'%self.field8)
 		print('\t fieldC  %08x'%self.fieldC)
 		print('\t size    %08x'%self.size)
-		print('\t field34 %s'%self.field34)
+		print('\t field14 %s'%self.field14)
+		print('\t product %s'%self.product_Id)
+		print('\t field38 %s'%self.field38)
 		
 		
 class BSARecordDungeonBlock:
@@ -152,8 +165,8 @@ class BSARecordDungeonBlock:
 			type = f.read(3)
 			id = f.read(2)
 			descr = f.read(3)
-			if type != '\xFF\xFF\xFF':
-				self.modelsRef.append( {"type":type, "id":id, "descr":descr})
+			if type != b'\xFF\xFF\xFF':
+				self.modelsRef.append( {"type":type.decode(), "id":id.decode(), "descr":descr.decode()})
 				
 		self.modelData = []
 		for i in range(750):
@@ -194,7 +207,6 @@ class BSARecordDungeonBlock:
 			
 	
 	def Dump(self):
-		return json.dumps(self,ensure_ascii=False, indent=1, default=lambda x: x.__dict__)
 		# print('Header:')
 		# print('\t field0 : %08x'%self.h_field0)
 		# print('\t width  : %08x'%self.width)
@@ -204,19 +216,25 @@ class BSARecordDungeonBlock:
 		
 		# print('ModelsRef')
 		# for m in self.modelsRef:
-			# print('\t %s/%s/%s'%( m['name'], m['unk'], m['descr']))
-			
+		# 	if 'name' in m:
+		# 		print('\t %s/%s/%s'%( m['name'], m['unk'], m['descr']))
+		# 	else:
+		# 		print(m)
+
 		# print('ModelsData')
 		# for d in self.modelData:
-			# print('\t %08x'%(d))
+		# 	print('\t %08x'%(d))
 			
+		# self.objectHeader.Dump()
 		
-		
-		# for x in range(self.height):
-			# for y in range(self.width):
-				# if self.objRoot[x][y] != None:
-					# print('Object list : %d-%d'%(x,y))
-					# self.objRoot[x][y].Dump()
+		# for x in range(2):
+		# 	for y in range(2):
+		# 		if self.objRoot[x][y] != None:
+		# 			print('Object list : %d-%d'%(x,y))
+		# 			for o in self.objRoot[x][y]:
+		# 				o.Dump()
+
+		return json.dumps(self,ensure_ascii=False, indent=1, default=__json_default_parser)
 			
 		
 class BSARecordDescriptor:
@@ -227,7 +245,8 @@ class BSARecordDescriptor:
 	def Parse(self, f):
 		if self.type == 0x100:
 			self.name, self.flags, self.size = struct.unpack('<12sHI', f.read(0x12))
-			self.name = self.name.rstrip('\x00')
+			self.name = self.name.rstrip(b'\x00')
+			self.name = self.name.decode()
 		else:
 			self.id, id_h, self.flags, self.size = struct.unpack('<HBBI', f.read(8))
 			self.id += id_h*0x10000
@@ -264,7 +283,7 @@ class BSA:
 					print(d.name)
 					print('%x'%pos)
 					d.record = BSARecordDungeonBlock(f)
-					o = open('out/RDB/'+d.name, 'wb')
+					o = open('media/RDB/'+d.name, 'w')
 					o.write(d.record.Dump())
 					o.close()
 					f.seek(pos+d.size)

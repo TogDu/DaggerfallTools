@@ -1,1 +1,1 @@
-here must be extracted Daggerfall's texture as PNG
+target folder for Daggerfall's texture as PNG

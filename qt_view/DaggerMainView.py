@@ -15,9 +15,49 @@ from dagger import Mesh, Utils, Consts
 from . import RDBTreeWidget
 from .objects import lineObject, meshObject
 
+class RsrcCache():
+	def __init__(self, scene):
+		self.colors = dict()
+		self.meshs_full = dict()
+		self.meshs_wire = dict()
+
+		self.scene = scene
+		self.init_colors()
+
+	def init_colors(self):
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(0,0,0, 255))
+		c.setDiffuse(QColor(0,0,0, 255))
+		self.colors['black'] = c
+
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(255,0,0, 255))
+		c.setDiffuse(QColor(255,0,0, 255))
+		self.colors['wire_selected'] = c
+
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(0,240,0, 255))
+		c.setDiffuse(QColor(0,240,0, 255))
+		self.colors['mesh_door'] = c
+
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(240, 0, 0, 255))
+		c.setDiffuse(QColor(240, 0, 0, 255))
+		self.colors['mesh_act'] = c
+		
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(240, 240, 240, 255))
+		c.setDiffuse(QColor(240, 240, 240, 255))
+		self.colors['mesh_default'] = c
+
+		c = QDiffuseSpecularMaterial(self.scene )
+		c.setAmbient(QColor(0, 0, 240, 255))
+		c.setDiffuse(QColor(0, 0, 240, 255))
+		self.colors['light'] = c
+
 class DaggerMainView(QWidget):
 	def __init__(self, rdb, dbg_wire, dbg_normals):
-		super(DaggerMainView, self).__init__()
+		super().__init__()
 		self.rdb = rdb
 		self.dbg_wire = dbg_wire
 		self.dbg_normals = dbg_normals
@@ -32,8 +72,12 @@ class DaggerMainView(QWidget):
 		
 		vboxlayout.addWidget(self.container)
 		self.setLayout(vboxlayout)
-		
+
+		self.wireDict = dict()
+
 		self.scene = QEntity()
+
+		self.cache = RsrcCache(self.scene)
 		self.createScene()
 
 		# Camera.
@@ -41,19 +85,29 @@ class DaggerMainView(QWidget):
 		
 		self.view.defaultFrameGraph().setClearColor(QColor(50,50,50))
 		self.view.setRootEntity(self.scene)
+
+
 		
-	def flushRendering(self):
-		new = QEntity()
-		self.view.setRootEntity(new)
-		camController = QFirstPersonCameraController(new)
-		
-		self.scene = new
-		self.createScene()
-		
-		
-		camController.setLinearSpeed(500.0)
-		camController.setLookSpeed(180.0)
-		camController.setCamera(self.camera)
+	def changeHighlight(self):
+		new_sel = self.wireDict[self.treeView.highlightedID]["node"]
+		new_mat = self.wireDict[self.treeView.highlightedID]["mat"]
+
+		new_sel.removeComponent(new_mat)
+		new_sel.addComponent(self.cache.colors["wire_selected"])	
+
+		self.wireDict[self.treeView.highlightedID]["mat"] = self.cache.colors["wire_selected"]
+
+		if self.treeView.highlightedID_prev != -1:
+				old_sel = self.wireDict[self.treeView.highlightedID_prev]["node"]
+				old_mat = self.wireDict[self.treeView.highlightedID_prev]["mat"]
+
+				old_sel.removeComponent(old_mat)
+				old_sel.addComponent(self.cache.colors["black"])	
+
+				self.wireDict[self.treeView.highlightedID_prev]["mat"] = self.cache.colors["black"]
+
+		self.treeView.highlightedID_prev = self.treeView.highlightedID
+
 		
 	def initialiseCamera(self, view):
 		# Camera.
@@ -106,21 +160,18 @@ class DaggerMainView(QWidget):
 							nodeTransform.setRotationX( (rot["X"]/512)*90)
 							nodeTransform.setRotationY( -(rot["Y"]/512)*90)
 							nodeTransform.setRotationZ( (rot["Z"]/512)*90)
-							
-							node.addComponent(meshObject.meshObject(modelID))
-							material = QDiffuseSpecularMaterial(self.scene )
+
+							mesh = self.cache.meshs_full[modelID] if modelID in self.cache.meshs_full else 	meshObject.meshObject(modelID)
+							node.addComponent(mesh)
 							if int(model['type']) == Consts.MODEL_TYPE_DOOR: #door
 								#door are green
-								material.setDiffuse(QColor(0,240,0, 255))
-								material.setAmbient(QColor(0,240,0, 255))
+								material = self.cache.colors["mesh_door"]
 							elif "action" in obj["data"]:
 								#actionables are red
-								material.setDiffuse(QColor(240,0,0, 255))
-								material.setAmbient(QColor(240,0,0, 255))
+								material = self.cache.colors["mesh_act"]
 							else:
 								#everything else is light grey
-								material.setDiffuse(QColor(240,240,240, 255))
-								material.setAmbient(QColor(240,240,240, 255))
+								material = self.cache.colors["mesh_default"]
 								
 							if self.dbg_wire :
 								#draw wireframes
@@ -128,20 +179,21 @@ class DaggerMainView(QWidget):
 								nodeTransform2 = QTransform()
 								nodeTransform2.setMatrix(nodeTransform.matrix())
 								wireNode.addComponent(nodeTransform2)	
-								material2 = QDiffuseSpecularMaterial(self.scene )
 								
 								if self.treeView.highlightedID == obj['id']:
-									material2.setAmbient(QColor(255,0,0, 255))
-									material2.setDiffuse(QColor(255,0,0, 255))
+									material2 = self.cache.colors["wire_serlected"]
 								else:
-									material2.setAmbient(QColor(0,0,0, 255))
-									material2.setDiffuse(QColor(0,0,0, 255))
-								wireNode.addComponent(material2)	
-								wireNode.addComponent(meshObject.meshWireframe(modelID))	
+									material2 = self.cache.colors["black"]
+									
+								wireNode.addComponent(material2)
+								mesh = self.cache.meshs_wire[modelID] if modelID in self.cache.meshs_wire else 	meshObject.meshWireframe(modelID)
+								wireNode.addComponent(mesh)	
+								self.wireDict[ obj['id'] ] = { "mat":material2, "node":wireNode}
 							if self.dbg_normals :
 								meshObject.addMeshNormals(self.scene, modelID, nodeTransform)
 							
 						except Exception as e:
+							print(e)
 							import traceback
 							print(traceback.format_exc())
 							continue
@@ -150,9 +202,7 @@ class DaggerMainView(QWidget):
 						mesh = QSphereMesh()
 						mesh.setRadius(10)
 						node.addComponent(mesh)		
-						material = QDiffuseSpecularMaterial(self.scene )
-						material.setDiffuse(QColor(0,0,240, 255))
-						material.setAmbient(QColor(0,0,240, 255))
+						material = self.cache.colors['light']
 					else:
 						#skip billboard painting
 						continue
@@ -172,14 +222,15 @@ class DaggerMainView(QWidget):
 					nodeTransform.setTranslation(QVector3D(pos["X"], -pos["Y"], pos["Z"]))
 					if obj['type'] == 3:
 						# flat marker
-						with open('media/textures/%d/%d-0.PNG'%(obj['data']['findex'], obj['data']['type']), 'rb') as img:
+						path = Consts.TEXTURE_LIB_PATH + 'TEXTURE.%d/%d-0.PNG'%(obj['data']['findex'], obj['data']['type'])
+						with open(path, 'rb') as img:
 							img.seek(0x10)
 							x, y = struct.unpack('>ii', img.read(8))
 							mesh = self.getMarker(x,y)
 							
 							material = QTextureMaterial(self.scene )
 							texture = QTextureLoader(mesh)
-							texture.setSource(QUrl().fromLocalFile('media/textures/%d/%d-0.PNG'%(obj['data']['findex'], obj['data']['type'])))
+							texture.setSource(QUrl().fromLocalFile(path))
 							material.setTexture(texture)
 							# material.setAlphaBlendingEnabled(True)
 					else:

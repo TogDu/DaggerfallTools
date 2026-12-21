@@ -1,0 +1,1 @@
+target forlder for Daggerfall's dungeons as .RDB files (JSON export)

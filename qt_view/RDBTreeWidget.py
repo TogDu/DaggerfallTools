@@ -16,6 +16,7 @@ class RDBTreeWidget(QTreeWidget):
 		self.rdb = rdb
 		self.view3D = view3D
 		self.highlightedID = -1
+		self.highlightedID_prev = -1
 		
 		self.populate()
 	
@@ -75,4 +76,4 @@ class RDBTreeWidget(QTreeWidget):
 				self.view3D.camera.setViewCenter(QVector3D(pos['X'], -pos['Y'], pos['Z']))
 				self.view3D.camera.setUpVector(QVector3D(0,1,0))
 				
-				self.view3D.flushRendering()
+				self.view3D.changeHighlight()

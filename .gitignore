@@ -1,4 +1,7 @@
 **/*.pyc
 
+media/blocks/*
+media/bsa/*
+media/**/*.RDB
 media/**/*.PNG
 media/**/*.3d

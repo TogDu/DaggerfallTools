@@ -1,1 +1,1 @@
-here must be extracted Daggerfall's models as .3d files
+target forlder for Daggerfall's models as .3d files

@@ -4,7 +4,7 @@ from dagger import Consts
 
 class ObjInfoWnd(QWidget):
 	def __init__(self, obj, model):
-		super(ObjInfoWnd, self).__init__()
+		super().__init__()
 		self.layout = QGridLayout()
 		
 		self.addText('Type', 0, 0)
@@ -42,9 +42,9 @@ class ObjInfoWnd(QWidget):
 					self.addText('target : %d'%obj['data']['action']['target'], 3, 2)
 				else:
 					self.addText('target : none', 3, 2)
-				self.addText('axis : '+ Consts.ACTION_AXIS[obj['data']['action']['field0']], 4, 1)
-				self.addText('time : %d'%obj['data']['action']['field1'], 4, 2)
-				self.addText('mvt : %d'%obj['data']['action']['field3'], 4, 3)
+				self.addText('axis : '+ Consts.ACTION_AXIS[obj['data']['action']['axis']], 4, 1)
+				self.addText('time : %d'%obj['data']['action']['duration'], 4, 2)
+				self.addText('mvt : %d'%obj['data']['action']['mvtQuantity'], 4, 3)
 			else:
 				self.addText('none', 3, 1)
 				
