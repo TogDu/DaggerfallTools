@@ -30,11 +30,13 @@ Clicking on an object in the tree move camera to the selected object, double cli
 
 ![](./img/daggertools3.PNG)
 
+Doors are marked with a green sphere, actionable object with a red one, light sources are blue.
+
 ## Misc scripts:
 
 * QBN_parser : old script (python 2.7) used to debug timers and quest format for DFU
 
 ## TODO (maybe): 
 
-* textures
 * editor (JSON + repacker to RDB)
+* TESCS like features? (object directory and preview) ? Light preview ? 

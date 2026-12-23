@@ -1,9 +1,9 @@
-from PyQt5.QtGui import QVector3D
+from PyQt5.QtGui import QVector3D, QColor
 from PyQt5.QtCore import QUrl
 from PyQt5.Qt3DCore import *
 
 from PyQt5.Qt3DRender import QTextureLoader, QGeometryRenderer, QGeometry, QBuffer, QAttribute
-from PyQt5.Qt3DExtras import QTextureMaterial
+from PyQt5.Qt3DExtras import QTextureMaterial, QSphereMesh, QDiffuseSpecularMaterial
 
 from dagger import Texture, Mesh, Consts
 
@@ -171,7 +171,53 @@ class QDaggerMesh():
                 objects.append(obj)
                 
             return objects, texture_ids
-	
+
+    def doorMarker(self, scene):
+        node = QEntity(scene)
+        pos = self.obj["position"]
+
+        nodeTransform = QTransform()
+        nodeTransform.setTranslation(QVector3D(pos["X"], -pos["Y"], pos["Z"]))
+
+        mesh = QSphereMesh()
+        mesh.setRadius(10)
+
+        material = QDiffuseSpecularMaterial(scene )
+        material.setAmbient(QColor(0, 240, 0, 255))
+        material.setDiffuse(QColor(0, 240, 0, 255))
+
+        node.addComponent(mesh)	
+        node.addComponent(nodeTransform)		
+        node.addComponent(material)	
+
+        self.nodes = [node]
+        self.materials = [material]
+        
+        return node
+
+    def actMarker(self, scene):
+        node = QEntity(scene)
+        pos = self.obj["position"]
+
+        nodeTransform = QTransform()
+        nodeTransform.setTranslation(QVector3D(pos["X"], -pos["Y"], pos["Z"]))
+
+        mesh = QSphereMesh()
+        mesh.setRadius(10)
+
+        material = QDiffuseSpecularMaterial(scene )
+        material.setAmbient(QColor(240, 0, 0, 255))
+        material.setDiffuse(QColor(240, 0, 0, 255))
+
+        node.addComponent(mesh)	
+        node.addComponent(nodeTransform)		
+        node.addComponent(material)	
+
+        self.nodes = [node]
+        self.materials = [material]
+        
+        return node
+    
     def toNodes(self,  rdb, scene):
         model = rdb["modelsRef"][self.obj["data"]["modelID"]]
         modelID = int(model['type']+model['id'])
@@ -180,6 +226,12 @@ class QDaggerMesh():
 
         self.nodes = []
         self.materials = []
+
+        if "action" in self.obj["data"]:
+            self.nodes.append(self.actMarker(scene))
+
+        if int(model['type']) == Consts.MODEL_TYPE_DOOR:
+            self.nodes.append(self.doorMarker(scene))
 
         for i in range(len(meshs_list)):
             mesh = meshs_list[i]
