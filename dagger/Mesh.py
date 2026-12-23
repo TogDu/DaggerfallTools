@@ -33,16 +33,24 @@ class PlanePoint:
 		
 		
 	def Parse(self, f):
-		self.offset, self.u, self.v = struct.unpack('<IHH', f.read(8))
+		self.offset, self.u_raw, self.v_raw = struct.unpack('<Ihh', f.read(8))
+
+		#UESP describes a strange data format for u,v , but it's useless???
+		#=> for tested meshs u, v are signed short, without additional formating needed
+		self.u = self.u_raw
+		self.v = self.v_raw
+
 		if self.bv25:
 			self.id = int(self.offset/4)
 		else:
 			self.id = int(self.offset/0xC)
+
+
 	def Print(self):
 		print('PlanePoint')
 		print('\t id : %d'%self.id)
-		print('\t U : %d'%self.u)
-		print('\t V : %d'%self.v)
+		print('\t U : %x - norm: %x'%(self.u_raw, self.u))
+		print('\t V : %x - norm: %x'%(self.v_raw, self.v))
 		
 		
 class Plane:
@@ -77,14 +85,14 @@ class Mesh:
 			bv25 = False
 			
 		f.seek(self.header.pointListOff)
-		self.points = []
+		self.points : list[Utils.Point] = []
 		self.pointNormals = []
 		for i in range(self.header.pointCount):
 			self.points.append(Utils.Point(f))
 			self.pointNormals.append(Utils.Vector())
 			
 		f.seek(self.header.planeListOff)
-		self.planes = []
+		self.planes : list[Plane] = []
 		for i in range(self.header.planeCount):
 			self.planes.append(Plane(f, bv25))
 			

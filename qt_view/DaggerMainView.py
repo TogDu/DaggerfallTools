@@ -11,9 +11,9 @@ from PyQt5.Qt3DExtras import QForwardRenderer, QDiffuseSpecularMaterial, QTextur
 import math
 import struct
 
-from dagger import Mesh, Utils, Consts
+from dagger import Mesh, Utils, Consts, Texture
 from . import RDBTreeWidget
-from .objects import lineObject, meshObject
+from .objects import lineObject, meshObject, QDaggerNode
 
 class RsrcCache():
 	def __init__(self, scene):
@@ -89,6 +89,10 @@ class DaggerMainView(QWidget):
 
 		
 	def changeHighlight(self):
+
+		if self.treeView.highlightedID not in self.wireDict:
+			return 
+		
 		new_sel = self.wireDict[self.treeView.highlightedID]["node"]
 		new_mat = self.wireDict[self.treeView.highlightedID]["mat"]
 
@@ -131,13 +135,7 @@ class DaggerMainView(QWidget):
 					if obj["id"] == id:
 						return obj
 		return None
-	
-	def getMarker(self, x=20, y=20):
-		obj = QCuboidMesh()
-		obj.setXExtent(x)
-		obj.setYExtent(y)
-		obj.setZExtent(0)
-		return obj
+
 		
 	def createScene(self):
 		for row in self.rdb["objRoot"]:
@@ -145,70 +143,16 @@ class DaggerMainView(QWidget):
 				if col == None:
 					continue
 				for obj in col:
-					pos = obj["position"]
-					node = QEntity(self.scene)
-					nodeTransform = QTransform()
-					nodeTransform.setTranslation(QVector3D(pos["X"], -pos["Y"], pos["Z"]))
-					if obj["type"]== Consts.MODEL_TYPE:
-						#model objects
-						try:
-							model = self.rdb["modelsRef"][obj["data"]["modelID"]]
-							modelID = int(model['type']+model['id'])
-							
-							
-							rot = obj["data"]["rotation"]
-							nodeTransform.setRotationX( (rot["X"]/512)*90)
-							nodeTransform.setRotationY( -(rot["Y"]/512)*90)
-							nodeTransform.setRotationZ( (rot["Z"]/512)*90)
-
-							mesh = self.cache.meshs_full[modelID] if modelID in self.cache.meshs_full else 	meshObject.meshObject(modelID)
-							node.addComponent(mesh)
-							if int(model['type']) == Consts.MODEL_TYPE_DOOR: #door
-								#door are green
-								material = self.cache.colors["mesh_door"]
-							elif "action" in obj["data"]:
-								#actionables are red
-								material = self.cache.colors["mesh_act"]
-							else:
-								#everything else is light grey
-								material = self.cache.colors["mesh_default"]
-								
-							if self.dbg_wire :
-								#draw wireframes
-								wireNode = QEntity(self.scene )
-								nodeTransform2 = QTransform()
-								nodeTransform2.setMatrix(nodeTransform.matrix())
-								wireNode.addComponent(nodeTransform2)	
-								
-								if self.treeView.highlightedID == obj['id']:
-									material2 = self.cache.colors["wire_serlected"]
-								else:
-									material2 = self.cache.colors["black"]
-									
-								wireNode.addComponent(material2)
-								mesh = self.cache.meshs_wire[modelID] if modelID in self.cache.meshs_wire else 	meshObject.meshWireframe(modelID)
-								wireNode.addComponent(mesh)	
-								self.wireDict[ obj['id'] ] = { "mat":material2, "node":wireNode}
-							if self.dbg_normals :
-								meshObject.addMeshNormals(self.scene, modelID, nodeTransform)
-							
-						except Exception as e:
-							print(e)
-							import traceback
-							print(traceback.format_exc())
-							continue
-					elif obj['type'] == Consts.LIGHT_TYPE:
-						# light marker
-						mesh = QSphereMesh()
-						mesh.setRadius(10)
-						node.addComponent(mesh)		
-						material = self.cache.colors['light']
-					else:
-						#skip billboard painting
+					if obj["type"] == Consts.BILLBOARD_TYPE:
 						continue
-					
-					node.addComponent(nodeTransform)		
-					node.addComponent(material)				
+
+					dag_obj = QDaggerNode.QDaggerNode(self.rdb, obj)
+					nodes = dag_obj.addToScene(self.scene)
+
+					if self.dbg_wire and obj["type"] == Consts.MODEL_TYPE:
+						dag_obj = QDaggerNode.QDaggerNode(self.rdb, obj, Consts.DBG_WIRE_TYPE)
+						handler = dag_obj.addToScene(self.scene)
+						self.wireDict[ obj['id'] ] = { "mat":handler.materials[0], "node":handler.nodes[0] }
 					
 		#bilboard should be rendered after solids to avoid alpha blending oddities
 		for row in self.rdb["objRoot"]:
@@ -216,27 +160,12 @@ class DaggerMainView(QWidget):
 				if col == None:
 					continue
 				for obj in col:
-					pos = obj["position"]
-					node = QEntity(self.scene )
-					nodeTransform = QTransform()
-					nodeTransform.setTranslation(QVector3D(pos["X"], -pos["Y"], pos["Z"]))
 					if obj['type'] == 3:
-						# flat marker
-						path = Consts.TEXTURE_LIB_PATH + 'TEXTURE.%d/%d-0.PNG'%(obj['data']['findex'], obj['data']['type'])
-						with open(path, 'rb') as img:
-							img.seek(0x10)
-							x, y = struct.unpack('>ii', img.read(8))
-							mesh = self.getMarker(x,y)
-							
-							material = QTextureMaterial(self.scene )
-							texture = QTextureLoader(mesh)
-							texture.setSource(QUrl().fromLocalFile(path))
-							material.setTexture(texture)
-							# material.setAlphaBlendingEnabled(True)
+						dag_obj = QDaggerNode.QDaggerNode(self.rdb, obj)
+						nodes = dag_obj.addToScene(self.scene)
+
 					else:
 						continue
-					node.addComponent(nodeTransform)		
-					node.addComponent(material)	
-					node.addComponent(mesh)		
+
 
 		return 

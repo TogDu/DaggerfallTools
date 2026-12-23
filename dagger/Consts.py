@@ -79,9 +79,12 @@ MODEL_TYPE = 1
 LIGHT_TYPE = 2
 BILLBOARD_TYPE = 3
 
+DBG_WIRE_TYPE = 0x10
+
 MODEL_TYPE_DOOR = 550
 
 TEXTURE_LIB_PATH = "media/textures/TEXTURE Library/PNG/"
+MODEL_PATH       = 'media/models/'
 
 VER_MAJOR = 0
 VER_MINOR = 1
